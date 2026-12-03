@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Agents – system wieloagentowy analizy spółek GPW</title>
+<script src="/plotly.min.js"></script>
+<link rel="stylesheet" href="/report.css">
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--ink:#1f2933;--muted:#6b7280;--line:#e5e7eb;--field:#d1d5db;
+--accent:#2563eb;--accent-d:#1d4ed8;--good:#10b981;--bad:#ef4444;--warn:#b45309;--radius:10px;
+--shadow:0 1px 3px rgba(0,0,0,.1)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem 1rem;padding:.75rem 1.2rem;background:var(--panel);
+  border-bottom:1px solid var(--line);box-shadow:var(--shadow);position:sticky;top:0;z-index:5}
+header h1{font-size:1.05rem;margin:0 auto 0 0;font-weight:650}
+.pill{font-size:.76rem;padding:.15rem .6rem;border-radius:99px;border:1px solid var(--field);color:var(--muted);background:#fff}
+.pill.ok{color:#047857;border-color:#6ee7b7;background:#ecfdf5}
+.pill.off{color:var(--warn);border-color:#fcd34d;background:#fffbeb}
+main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:1rem;padding:1rem;max-width:1600px;margin:auto;align-items:start}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.side{display:grid;gap:1rem;align-content:start}
+section{background:var(--panel);border-radius:var(--radius);padding:1rem 1.1rem;box-shadow:var(--shadow)}
+h2{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 .7rem}
+textarea,input,select{width:100%;font:inherit;color:inherit;background:#fff;border:1px solid var(--field);border-radius:8px;
+  padding:.5rem .65rem;transition:border-color .15s,box-shadow .15s}
+textarea:focus,input:focus,select:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+textarea{min-height:92px;resize:vertical}
+.row{display:flex;gap:.5rem;margin-top:.55rem}
+button{font:inherit;border:1px solid transparent;border-radius:8px;padding:.5rem .95rem;background:var(--accent);color:#fff;
+  cursor:pointer;font-weight:550;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
+  transition:background .15s,transform .08s,border-color .15s}
+button:hover:not(:disabled){background:var(--accent-d)}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.6;cursor:not-allowed}
+button.primary{width:100%}
+button.outline{background:#fff;color:#374151;border-color:var(--field);padding:.4rem .6rem;font-weight:500;flex:1}
+button.outline:hover:not(:disabled){background:#f9fafb;border-color:#9ca3af}
+button.outline.danger{color:#b91c1c;border-color:#fca5a5}
+button.outline.danger:hover:not(:disabled){background:#fef2f2;border-color:var(--bad)}
+.spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;
+  animation:spin .7s linear infinite;display:none}
+button.outline .spinner{border-color:#d1d5db;border-top-color:#374151}
+button.busy .spinner{display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.list{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}
+.list li{padding:.55rem .4rem;border-top:1px solid var(--line);cursor:pointer;border-radius:6px}
+.list li:first-child{border-top:0}.list li:hover{background:#f9fafb}.list li.sel{background:#eff6ff}
+.list li.none{cursor:default}.list li.none:hover{background:none}
+.list small{color:var(--muted);display:block}
+.sig{font-weight:600;color:var(--muted)}.sig.pos{color:var(--good)}.sig.neg{color:var(--bad)}
+.tabs{display:flex;gap:.2rem;margin:-.2rem 0 1rem;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{background:none;color:var(--muted);border:0;border-radius:0;border-bottom:2px solid transparent;
+  padding:.55rem .9rem;margin-bottom:-1px;font-weight:500;white-space:nowrap}
+.tabs button:hover:not(:disabled){background:none;color:var(--ink)}
+.tabs button.active{color:#000;font-weight:700;border-bottom-color:var(--accent)}
+.report-wrap{background:#fff;border:1px solid var(--line);border-radius:8px;padding:1.6rem 2rem}
+@media (max-width:600px){.report-wrap{padding:1rem}}
+#progress{font-size:.84rem;color:var(--muted);margin-top:.6rem;white-space:pre-line}
+#progress.err{color:#b91c1c}
+.tr-bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:.7rem}
+.tr-bar select,.tr-bar input[type=search]{width:auto;min-width:150px;padding:.35rem .55rem;font-size:.85rem}
+.tr-bar label{display:inline-flex;gap:.3rem;align-items:center;font-size:.85rem;color:var(--muted);cursor:pointer}
+.tr-bar input[type=checkbox]{width:auto}
+.tr-stat{font-size:.85rem;color:var(--muted);margin-bottom:.6rem}
+.tr-list{display:grid;gap:.4rem}
+.tr-msg{border:1px solid var(--line);border-radius:8px;background:#fff;border-left-width:4px}
+.tr-msg>summary{list-style:none;cursor:pointer;padding:.45rem .65rem;display:flex;flex-wrap:wrap;gap:.35rem .5rem;align-items:center;font-size:.85rem}
+.tr-msg>summary::-webkit-details-marker{display:none}
+.tr-msg[open]>summary{border-bottom:1px solid var(--line);background:#f9fafb}
+.tr-time{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);min-width:4.2rem}
+.chip{font-size:.74rem;font-weight:600;padding:.05rem .5rem;border-radius:99px;background:#eef2ff;color:#3730a3;white-space:nowrap}
+.chip.llm{background:#fdf2f8;color:#9d174d}.chip.topic{background:#f3f4f6;color:#374151}.chip.cid{background:#ecfdf5;color:#065f46}
+.tr-sum{color:var(--ink);flex:1 1 280px}
+.tr-body{padding:.6rem .8rem;display:grid;gap:.6rem}
+.tr-body h4{margin:0 0 .2rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.tr-body pre{margin:0;max-height:420px;overflow:auto;background:#f8fafc;border:1px solid var(--line);border-radius:6px;padding:.55rem .65rem;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.t-ack{border-left-color:#9ca3af}.t-plan,.t-request,.t-context,.t-sector{border-left-color:#2563eb}.t-data{border-left-color:#0891b2}
+.t-result{border-left-color:#16a34a}.t-report{border-left-color:#7c3aed}.t-llm_request,.t-llm_response{border-left-color:#db2777}
+.t-event,.t-heartbeat{border-left-color:#d97706}
+.checks{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;align-items:center;margin:.4rem 0 .8rem;font-size:.88rem}
+.checks label{display:inline-flex;gap:.35rem;align-items:center;cursor:pointer}
+.checks input{width:auto}
+#tab-monitor h2{margin-top:0}
+.toolbar{display:flex;justify-content:flex-end;margin:0 0 .6rem}
+.btn-link{font-weight:550;font-size:.88rem;color:#374151;text-decoration:none;border:1px solid var(--field);border-radius:8px;padding:.4rem .8rem;background:#fff}
+.btn-link:hover{background:#f9fafb;border-color:#9ca3af}
+.pr-bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.2rem 0 .8rem}
+.pr-bar select,.pr-bar input[type=search]{width:auto;min-width:160px;padding:.35rem .55rem;font-size:.85rem}
+.pr-bar .grow{flex:1}
+.pr-group{border:1px solid var(--line);border-radius:8px;margin-bottom:.7rem;background:#fff}
+.pr-group>summary{cursor:pointer;padding:.55rem .8rem;font-weight:650;display:flex;gap:.6rem;align-items:center}
+.pr-group[open]>summary{border-bottom:1px solid var(--line);background:#f9fafb}
+.pr-table{width:100%;border-collapse:collapse;font-size:.86rem}
+.pr-table td,.pr-table th{padding:.4rem .6rem;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.pr-table tr.sec td{background:#f3f4f6;font-weight:650;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.pr-table td.val{white-space:nowrap;min-width:150px}
+.pr-table td.val input[type=number]{width:120px;padding:.25rem .4rem}
+.pr-table td.val input[type=checkbox]{width:auto}
+.pr-table tr.chg td.val input{border-color:#d97706;background:#fffbeb}
+.pr-table tr.bad td.val input{border-color:var(--bad);background:#fef2f2}
+.pr-table .key{display:block;color:var(--muted);font:11px ui-monospace,Menlo,Consolas,monospace}
+.pr-table .note{display:block;margin-top:.2rem;max-width:560px;color:#4b5563;font:400 .88rem/1.45 "Source Serif 4",Georgia,Cambria,"Times New Roman",serif;letter-spacing:.005em}
+.pr-table .err{color:#b91c1c;font-size:.78rem;display:block}
+.badge{font-size:.72rem;font-weight:600;padding:.05rem .5rem;border-radius:99px;white-space:nowrap}
+.b-lit{background:#dcfce7;color:#166534}.b-user{background:#ffedd5;color:#9a3412}
+.ref{display:inline-block;margin:0 .35rem .1rem 0;color:#1d4ed8;text-decoration:none;border-bottom:1px dotted #93c5fd;font-size:.8rem}
+.ref.unofficial{color:#6b7280;border-bottom-color:#d1d5db}
+.pr-msg{font-size:.88rem;margin:.2rem 0 .6rem}.pr-msg.ok{color:#047857}.pr-msg.err{color:#b91c1c}
+.muted{color:var(--muted)}.hidden{display:none!important}
+.notif{font-size:.84rem;padding:.45rem 0;border-top:1px solid var(--line)}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  color:var(--muted);padding:4.5rem 1rem;gap:.8rem;min-height:340px}
+.empty svg{width:64px;height:64px;stroke:#9ca3af;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.empty p{margin:0;max-width:340px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Autonomiczny system wieloagentowy do analizy spółek GPW</h1>
+  <span id="llm" class="pill">LLM: …</span>
+  <span id="src" class="pill">dane: …</span>
+  <span id="mon" class="pill">monitoring: …</span>
+</header>
+<datalist id="tickers"></datalist>
+<main>
+  <div class="side">
+    <section>
+      <h2>Zapytanie o analizę</h2>
+      <textarea id="q" placeholder="np. Wykonaj pełną analizę Erste Banku, jak wyglądają nastroje w prasie? albo: Przeprowadź analizę banków i porównaj je."></textarea>
+      <div class="row">
+        <input id="ticker" list="tickers" placeholder="ticker (opcjonalnie)" autocomplete="off">
+        <select id="horizon"><option value="">horyzont: auto</option><option>krótki</option><option>średni</option><option>długi</option></select>
+      </div>
+      <div class="row"><button class="primary" id="go"><span class="spinner"></span><span class="lbl">Analizuj</span></button></div>
+      <div id="progress"></div>
+    </section>
+    <section><h2>Historia raportów</h2><ul id="reports" class="list"></ul></section>
+  </div>
+  <section>
+    <div class="tabs">
+      <button data-tab="report" class="active">Raport</button>
+      <button data-tab="chart">Wykresy i wskaźniki</button>
+      <button data-tab="trace">Przebieg współpracy agentów</button>
+      <button data-tab="params">Parametry analizy</button>
+      <button data-tab="monitor">Monitoring</button>
+    </div>
+    <div id="tab-report"></div>
+    <div id="tab-chart" class="hidden">
+      <p class="muted" style="margin-top:0;max-width:860px">Wpisz ticker lub nazwę spółki z GPW, aby zobaczyć wykres
+        świecowy z wolumenem i średnimi kroczącymi używanymi w analizie technicznej. Wykres możesz przybliżać
+        i przesuwać myszą.</p>
+      <div class="row" style="max-width:420px;margin:0 0 .6rem"><input id="cticker" list="tickers" placeholder="ticker lub nazwa, np. PKN.WA" autocomplete="off"><button id="cgo">Pokaż</button></div>
+      <div id="cmeta" class="muted"></div>
+      <div id="plot" style="height:640px"></div>
+      <div id="chart-empty"></div>
+    </div>
+    <div id="tab-trace" class="hidden"></div>
+    <div id="tab-params" class="hidden">
+      <div class="pr-bar">
+        <select id="pr-group"><option value="">wszystkie grupy</option></select>
+        <select id="pr-basis"><option value="">wszystkie podstawy</option><option value="user">ustala użytkownik</option>
+          <option value="lit">literatura recenzowana</option></select>
+        <input type="search" id="pr-q" placeholder="szukaj parametru…">
+        <span id="pr-count" class="muted"></span><span class="grow"></span>
+        <button class="outline" id="pr-reset" style="flex:0 0 auto">Przywróć wartości startowe</button>
+        <button id="pr-save" disabled>Zapisz zmiany</button>
+      </div>
+      <div id="pr-msg" class="pr-msg"></div>
+      <div id="pr-list"><p class="muted">Ładowanie…</p></div>
+    </div>
+    <div id="tab-monitor" class="hidden">
+      <h2 style="margin-top:0">Lista obserwowanych</h2>
+      <input id="watch" placeholder="PKN.WA, CDR.WA, KGH.WA" style="max-width:520px">
+      <div class="row" style="max-width:520px">
+        <button class="outline" id="mstart">Start</button>
+        <button class="outline danger" id="mstop">Stop</button>
+        <button class="outline" id="mcycle"><span class="spinner"></span><span class="lbl">Jeden cykl</span></button>
+      </div>
+      <h2 style="margin-top:1.4rem">Metoda powiadomienia</h2>
+      <div id="nt-channels" class="checks"><span class="muted">Ładowanie…</span></div>
+      <div id="nt-webhook" class="hidden" style="max-width:520px;margin-bottom:.6rem">
+        <input type="password" id="nt-url" autocomplete="off" aria-label="Adres webhooka" placeholder="https://… (Discord, Slack, ntfy.sh)">
+        <div id="nt-url-hint" class="muted" style="font-size:.8rem;margin-top:.25rem"></div>
+      </div>
+      <div class="row" style="max-width:520px">
+        <button id="nt-save">Zapisz metodę</button>
+        <button class="outline" id="nt-test">Wyślij powiadomienie testowe</button>
+      </div>
+      <div id="nt-msg" class="pr-msg" role="status"></div>
+      <h2 style="margin-top:1.4rem">Ostatnie powiadomienia</h2>
+      <div id="notifs"><p class="muted">Brak powiadomień.</p></div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const apiKey = () => { try { return sessionStorage.getItem('ma-key') || ''; } catch (e) { return ''; } };
+const api = async (p, o = {}) => {
+  const send = () => fetch(p, {...o, headers: {...(o.headers || {}), ...(apiKey() ? {'X-API-Key': apiKey()} : {})}});
+  let r = await send();
+  if (r.status === 401) {
+    const k = prompt('Serwer wymaga klucza API (X-API-Key):');
+    if (k) { try { sessionStorage.setItem('ma-key', k); } catch (e) {} r = await send(); }
+  }
+  if (!r.ok) {
+    const d = (await r.json().catch(() => ({}))).detail;
+    const err = new Error(d && d.errors ? Object.entries(d.errors).map(([k, v]) => `${k}: ${v}`).join('; ') : (d || r.status));
+    err.detail = d; throw err;
+  }
+  return r;
+};
+const apiJson = (p, o) => api(p, o).then(r => r.json());
+async function downloadPdf(id) {
+  try {
+    const r = await api('/api/reports/' + encodeURIComponent(id) + '/pdf');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'raport_' + id + '.pdf'; a.click();
+  } catch (e) { alert('PDF: ' + e.message); }
+}
+const ICONS = {
+  report: '<svg viewBox="0 0 64 64"><circle cx="27" cy="27" r="16"/><path d="M39 39l14 14"/><path d="M19 31l6-6 5 4 7-9"/></svg>',
+  trace: '<svg viewBox="0 0 64 64"><circle cx="14" cy="32" r="5"/><circle cx="50" cy="14" r="5"/><circle cx="50" cy="50" r="5"/><path d="M19 30l26-14M19 34l26 14"/></svg>',
+};
+const empty = (icon, text) => `<div class="empty">${ICONS[icon]}<p>${text}</p></div>`;
+const EMPTY_REPORT = empty('report', 'Złóż zapytanie o spółkę GPW lub sektor albo wybierz raport z historii. Raport zawiera tabelę bilansu przesłanek (bilans, orientacja, zgodność, pokrycie i waga każdej analizy), odpowiedź na zapytanie, listy przesłanek, wykresy i sekcję parametrów.');
+const EMPTY_CHART = empty('report', 'Wprowadź ticker spółki GPW (np. PKN.WA) albo jej nazwę, aby zobaczyć wykres.');
+const EMPTY_TRACE = empty('trace', 'Wybierz raport, aby zobaczyć pełny ślad komunikatów wymienionych między agentami podczas jego powstawania.');
+$('#tab-report').innerHTML = EMPTY_REPORT; $('#chart-empty').innerHTML = EMPTY_CHART; $('#tab-trace').innerHTML = EMPTY_TRACE;
+let current = null;
+
+function setBusy(btn, busy, text) {
+  btn.disabled = busy; btn.classList.toggle('busy', busy);
+  if (text) btn.querySelector('.lbl').textContent = text;
+}
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+  ['report','chart','trace','params','monitor'].forEach(t => $('#tab-'+t).classList.toggle('hidden', t !== b.dataset.tab));
+  if (b.dataset.tab === 'params' && !PARAMS) loadParams();
+  if (b.dataset.tab === 'monitor' && !NOTIFY) loadNotifySettings();
+  if (b.dataset.tab === 'chart' && current && !current.ticker.startsWith('SEKTOR:') && !$('#cticker').value) { $('#cticker').value = current.ticker; drawChart(); }
+});
+
+async function refreshStatus() {
+  try {
+    const s = await apiJson('/api/status');
+    const ok = s.llm.ok;
+    $('#llm').textContent = 'LLM: ' + (ok ? `${s.llm.provider} · ${s.llm.model}` : 'tryb regułowy');
+    $('#llm').className = 'pill ' + (ok ? 'ok' : 'off');
+    $('#src').textContent = 'dane: ' + s.data_source;
+    $('#mon').textContent = 'monitoring: ' + (s.monitor.running ? `aktywny (${s.monitor.cycles} cykli)` : 'wyłączony');
+    $('#mon').className = 'pill ' + (s.monitor.running ? 'ok' : '');
+    if (!$('#watch').value) $('#watch').value = s.monitor.watchlist.join(', ');
+  } catch (e) {}
+}
+const sigClass = v => v > 0.15 ? 'pos' : v < -0.15 ? 'neg' : '';
+async function refreshReports() {
+  const list = await apiJson('/api/reports');
+  $('#reports').innerHTML = list.map(r => `<li data-id="${esc(r.id)}" class="${current && current.id === r.id ? 'sel' : ''}"><b>${esc(r.company || r.ticker)}</b>
+    <span class="sig ${sigClass(r.overall_score)}">${r.overall_score >= 0 ? '+' : ''}${r.overall_score.toFixed(2)} · ${esc(r.overall_orientation || '')}</span>
+    <small>${esc(r.created_at.slice(0,16).replace('T',' '))} · ${r.trigger === 'monitor' ? 'zdarzenie rynkowe' : 'zapytanie'}</small></li>`).join('')
+    || '<li class="none muted">Brak raportów. Pierwszy powstanie po analizie.</li>';
+  document.querySelectorAll('#reports li[data-id]').forEach(li => li.onclick = () => openReport(li.dataset.id));
+}
+let NOTIFY = null;
+const channelName = id => (NOTIFY?.available.find(c => c.id === id) || {}).label || id;
+const deliveryText = d => Object.entries(d || {}).map(([k, v]) => `${channelName(k)}: ${v === 'ok' ? 'wysłano' : v}`).join(' · ');
+async function refreshNotifs() {
+  const n = await apiJson('/api/notifications');
+  $('#notifs').innerHTML = n.slice(0, 15).map(x => `<div class="notif"><b>${esc(x.title)}</b><br><span class="muted">${esc(x.body)}</span>`
+    + (x.delivery && Object.keys(x.delivery).length ? `<br><small class="muted">${esc(deliveryText(x.delivery))}</small>` : '') + '</div>').join('')
+    || '<p class="muted">Brak powiadomień.</p>';
+}
+const selectedChannels = () => [...document.querySelectorAll('#nt-channels input:checked')].map(i => i.value);
+function ntMessage(text, ok) { $('#nt-msg').textContent = text; $('#nt-msg').className = 'pr-msg ' + (ok ? 'ok' : 'err'); }
+function toggleWebhook() { $('#nt-webhook').classList.toggle('hidden', !selectedChannels().includes('webhook')); }
+function renderNotifySettings(s) {
+  NOTIFY = s;
+  $('#nt-channels').innerHTML = s.available.map(c => `<label title="${esc(c.description)}"><input type="checkbox" value="${esc(c.id)}"`
+    + `${s.channels.includes(c.id) ? ' checked' : ''}> ${esc(c.label)} <small class="muted">– ${esc(c.description)}</small></label>`).join('');
+  document.querySelectorAll('#nt-channels input').forEach(i => i.onchange = () => { toggleWebhook(); ntMessage('Zmiany nie są jeszcze zapisane.', true); });
+  $('#nt-url').value = '';
+  $('#nt-url-hint').textContent = s.webhook_configured
+    ? `Zapisany adres prowadzi do: ${s.webhook_host}. Zostaw pole puste, aby go nie zmieniać.`
+    : 'Podaj adres webhooka (https://…). Adres jest zapisywany na serwerze i nie jest pokazywany ponownie.';
+  toggleWebhook();
+}
+async function loadNotifySettings() {
+  try { renderNotifySettings(await apiJson('/api/notifications/settings')); refreshNotifs().catch(() => {}); }
+  catch (e) { $('#nt-channels').innerHTML = ''; ntMessage('Nie udało się wczytać ustawień: ' + e.message, false); }
+}
+async function saveNotifySettings() {
+  const url = $('#nt-url').value.trim();
+  const body = {channels: selectedChannels(), webhook_url: url || null};
+  const saved = await apiJson('/api/notifications/settings', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  renderNotifySettings(saved);
+  return saved;
+}
+$('#nt-save').onclick = async () => {
+  try {
+    const s = await saveNotifySettings();
+    ntMessage(s.channels.length ? 'Zapisano: ' + s.channels.map(channelName).join(', ') + '.'
+                                : 'Zapisano. Powiadomienia będą widoczne tylko na liście w panelu.', true);
+  } catch (e) { ntMessage(e.message, false); }
+};
+$('#nt-test').onclick = async () => {
+  try {
+    await saveNotifySettings();
+    const r = await apiJson('/api/notifications/test', {method:'POST'});
+    const failed = Object.values(r.delivery).some(v => v !== 'ok');
+    ntMessage(deliveryText(r.delivery) || 'Dodano powiadomienie do listy w panelu (nie wybrano innej metody).', !failed);
+    refreshNotifs();
+  } catch (e) { ntMessage(e.message, false); }
+};
+
+let TRACE = [];
+const TOPIC_PL = {query: 'zapytanie', plan: 'plan', request: 'zlecenie danych', data: 'dane', context: 'kontekst',
+  result: 'wynik', llm_request: 'zapytanie_llm', llm_response: 'odpowiedz_llm', report: 'raport', ack: 'potwierdzenie',
+  event: 'zdarzenie', heartbeat: 'sygnał życia', sector: 'sektor'};
+const topicName = t => TOPIC_PL[t] || t;
+const fmtNum = v => typeof v === 'number' ? (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2)) : v;
+function parsePayload(m) { try { return JSON.parse(m.payload); } catch (e) { return m.payload; } }
+function summarize(m, p) {
+  if (p === null || typeof p !== 'object') return String(p ?? '').slice(0, 200);
+  switch (m.topic) {
+    case 'llm_request': return `${p.model} · ${p.json_mode ? 'odpowiedź JSON' : 'odpowiedź tekstowa'} · prompt ${(p.prompt || '').length} zn.`;
+    case 'llm_response': return p.ok ? `odpowiedź ${typeof p.response === 'string' ? p.response.length + ' zn.' : 'JSON'} · ${p.seconds} s` : `błąd modelu: ${p.error}`;
+    case 'result': return `bilans ${fmtNum(p.score)} · zgodność ${fmtNum(p.agreement)} · pokrycie ${fmtNum(p.coverage)} · ${p.orientation}${p.used_llm ? ' · opis przez LLM' : ' · opis regułowy'}${p.error ? ' · BŁĄD: ' + p.error : ''}`;
+    case 'data': return `${p.prices ? p.prices.sessions + ' sesji (' + p.prices.from + ' – ' + p.prices.to + ')' : ''} · ${(p.news || []).length} artykułów · ${p.seconds ?? '?'} s`;
+    case 'plan': return `${p.ticker} · analizy: ${(p.steps || []).join(', ')} · plan: ${p.planned_by}`;
+    case 'request': case 'context': return `${p.ticker || ''} · ${p.query ? '„' + p.query.slice(0, 70) + '”' : ''}${p.data ? ' · z danymi' : ''}${p.results ? ' · z wynikami: ' + Object.keys(p.results).join(', ') : ''}`;
+    case 'report': return p.ranking ? `zestawienie ${p.ranking.length} spółek` : `${p.title || p.report_id}${p.overall_score !== undefined ? ' · bilans ' + fmtNum(p.overall_score) : ''}${p.orientation || p.overall_orientation ? ' · ' + (p.orientation || p.overall_orientation) : ''}`;
+    case 'event': return p.description || '';
+    case 'heartbeat': return `cykl ${p.cycle}, zdarzeń: ${p.events}`;
+    case 'sector': return `sektor ${p.sector}`;
+    case 'query': return `„${String(p.query || '').slice(0, 110)}”${p.ticker ? ' · ticker ' + p.ticker : ''}${p.horizon ? ' · horyzont ' + p.horizon : ''}`;
+    case 'ack': return p.query ? `„${String(p.query).slice(0, 90)}”` : p.companies ? `${p.label}: ${p.companies.map(c => c.ticker).join(', ')}` : (p.status || '');
+    default: return JSON.stringify(p).slice(0, 160);
+  }
+}
+function bodyHtml(m, p) {
+  const pre = (t, title) => `<div>${title ? `<h4>${title}</h4>` : ''}<pre>${esc(t)}</pre></div>`;
+  let out = '';
+  if (m.topic === 'llm_request' && p && typeof p === 'object') {
+    out += pre(p.system, 'Instrukcja systemowa') + pre(p.prompt, 'Prompt wysłany do modelu');
+  } else if (m.topic === 'llm_response' && p && typeof p === 'object') {
+    out += pre(typeof p.response === 'string' ? p.response : JSON.stringify(p.response ?? p.error, null, 2), p.ok ? 'Odpowiedź modelu' : 'Błąd');
+  } else if (m.topic === 'result' && p && typeof p === 'object' && p.summary) {
+    out += pre(p.summary, 'Komentarz analityka (summary)') + (p.findings && p.findings.length ? pre(p.findings.join('\n'), 'Obserwacje (findings)') : '')
+        + (p.alerts && p.alerts.length ? pre(p.alerts.join('\n'), 'Alerty') : '');
+  } else if (m.topic === 'report' && p && p.synthesis) {
+    out += pre(p.synthesis, `Synteza Redaktora (${p.synthesis_by})`);
+  }
+  const full = typeof p === 'string' ? p : JSON.stringify(p, null, 2);
+  out += pre(full, 'Pełna treść komunikatu (JSON, ' + full.length + ' zn.)');
+  return out;
+}
+function renderTrace(tr, id) {
+  TRACE = tr.map(m => ({...m, p: parsePayload(m)}));
+  const box = $('#tab-trace');
+  if (!TRACE.length) { box.innerHTML = EMPTY_TRACE; return; }
+  const agents = [...new Set(TRACE.flatMap(m => [m.sender, m.receiver]))].sort();
+  const topics = [...new Set(TRACE.map(m => m.topic))].sort();
+  const cids = [...new Set(TRACE.map(m => m.cid))];
+  const label = {};
+  TRACE.forEach(m => { if (m.p && m.p.ticker && !label[m.cid]) label[m.cid] = m.p.ticker; });
+  const llmCalls = TRACE.filter(m => m.topic === 'llm_request').length;
+  box.innerHTML = `
+    <div class="tr-bar">
+      <select id="tr-agent"><option value="">wszyscy agenci</option>${agents.map(a => `<option>${esc(a)}</option>`).join('')}</select>
+      <select id="tr-topic"><option value="">wszystkie tematy</option>${topics.map(t => `<option value="${esc(t)}">${esc(topicName(t))}</option>`).join('')}</select>
+      <input type="search" id="tr-q" placeholder="szukaj w treści…">
+      <label><input type="checkbox" id="tr-noack"> ukryj potwierdzenia</label>
+      <button class="outline" id="tr-open" style="flex:0 0 auto">Rozwiń wszystko</button>
+      <button class="outline" id="tr-close" style="flex:0 0 auto">Zwiń wszystko</button>
+      <button class="outline" id="tr-dl" style="flex:0 0 auto">Pobierz ślad (JSON)</button>
+    </div>
+    <div class="tr-stat" id="tr-stat"></div><div class="tr-list" id="tr-list"></div>`;
+  const t0 = TRACE[0].ts;
+  const list = $('#tr-list');
+  list.innerHTML = TRACE.map((m, i) => {
+    const llm = m.topic.startsWith('llm');
+    return `<details class="tr-msg t-${esc(m.topic)}" data-i="${i}">
+      <summary><span class="tr-time">+${(m.ts - t0).toFixed(2)} s</span>
+        <span class="chip ${m.sender === 'LLM' ? 'llm' : ''}">${esc(m.sender)}</span> → <span class="chip ${m.receiver === 'LLM' ? 'llm' : ''}">${esc(m.receiver)}</span>
+        <span class="chip topic" title="temat: ${esc(m.topic)}">${esc(topicName(m.topic))}</span>${cids.length > 1 && label[m.cid] ? `<span class="chip cid">${esc(label[m.cid])}</span>` : ''}
+        <span class="tr-sum">${esc(summarize(m, m.p))}</span></summary>
+      <div class="tr-body"></div></details>`;
+  }).join('');
+  list.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => {
+    const body = d.querySelector('.tr-body');
+    if (d.open && !body.innerHTML) { const m = TRACE[+d.dataset.i]; body.innerHTML = bodyHtml(m, m.p); }
+  }));
+  const apply = () => {
+    const ag = $('#tr-agent').value, tp = $('#tr-topic').value, q = $('#tr-q').value.toLowerCase(), na = $('#tr-noack').checked;
+    let shown = 0;
+    list.querySelectorAll('details').forEach(d => {
+      const m = TRACE[+d.dataset.i];
+      const ok = (!ag || m.sender === ag || m.receiver === ag) && (!tp || m.topic === tp) && !(na && m.topic === 'ack')
+        && (!q || m.payload.toLowerCase().includes(q) || m.sender.toLowerCase().includes(q) || m.receiver.toLowerCase().includes(q));
+      d.classList.toggle('hidden', !ok); if (ok) shown++;
+    });
+    $('#tr-stat').textContent = `Komunikatów: ${shown} z ${TRACE.length} · wywołań modelu językowego: ${llmCalls} · czas całości: ${(TRACE[TRACE.length - 1].ts - t0).toFixed(1)} s`;
+  };
+  ['tr-agent', 'tr-topic', 'tr-noack'].forEach(x => $('#' + x).onchange = apply);
+  $('#tr-q').oninput = apply;
+  $('#tr-open').onclick = () => list.querySelectorAll('details:not(.hidden)').forEach(d => { d.open = true; });
+  $('#tr-close').onclick = () => list.querySelectorAll('details').forEach(d => { d.open = false; });
+  $('#tr-dl').onclick = () => {
+    const blob = new Blob([JSON.stringify(TRACE.map(m => ({ts: m.ts, sender: m.sender, receiver: m.receiver, topic: m.topic, correlation_id: m.cid, payload: m.p})), null, 2)], {type: 'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `slad_${id}.json`; a.click(); URL.revokeObjectURL(a.href);
+  };
+  apply();
+}
+
+let PARAMS = null, PENDING = {};
+const BASIS_CLASS = {'literatura recenzowana': 'b-lit', 'ustala użytkownik': 'b-user'};
+async function loadParams() {
+  try { PARAMS = await apiJson('/api/parameters'); PENDING = {}; renderParams(); }
+  catch (e) { $('#pr-list').innerHTML = `<p class="pr-msg err">Błąd: ${esc(e.message)}</p>`; }
+}
+function paramRow(p) {
+  const refLabel = r => r.official ? r.short : `${r.short} (nieoficjalne)`;
+  const ref = (p.refs || []).map(r => {
+    const cls = 'ref' + (r.official ? '' : ' unofficial');
+    const title = r.citation + (r.official ? '' : ' – źródło pomocnicze');
+    return r.doi
+      ? `<a class="${cls}" href="https://doi.org/${esc(r.doi)}" target="_blank" rel="noopener" title="${esc(title)}">${esc(refLabel(r))}</a>`
+      : `<span class="${cls}" title="${esc(title)}">${esc(refLabel(r))}</span>`;
+  }).join('');
+  const val = p.editable
+    ? (p.type === 'bool' ? `<input type="checkbox" data-k="${esc(p.key)}" ${p.value ? 'checked' : ''}>`
+       : `<input type="number" data-k="${esc(p.key)}" value="${p.value}" ${p.min != null ? `min="${p.min}"` : ''} ${p.max != null ? `max="${p.max}"` : ''} step="${p.step || (p.type === 'int' ? 1 : 'any')}">`)
+    : `<b>${p.type === 'bool' ? (p.value ? 'tak' : 'nie') : esc(p.value)}</b>`;
+  const cls = Object.prototype.hasOwnProperty.call(PENDING, p.key) ? 'chg' : (p.changed ? 'chg' : '');
+  return `<tr data-k="${esc(p.key)}" class="${cls}"><td>${esc(p.label)}<span class="key">${esc(p.key)}</span>
+      ${p.note ? `<span class="note">${esc(p.note)}</span>` : ''}<span class="err"></span></td>
+    <td class="val">${val} <span class="muted">${esc(p.unit || '')}</span>${p.changed ? ` <span class="muted" title="wartość startowa">start ${esc(p.default)}</span>` : ''}</td>
+    <td><span class="badge ${BASIS_CLASS[p.basis] || ''}">${esc(p.basis)}</span></td><td>${ref}</td></tr>`;
+}
+function renderParams() {
+  if (!PARAMS) return;
+  const g = $('#pr-group'), grp = g.value, basis = $('#pr-basis').value, q = $('#pr-q').value.toLowerCase();
+  if (g.options.length === 1) PARAMS.groups.forEach(x => g.insertAdjacentHTML('beforeend', `<option value="${esc(x.id)}">${esc(x.label)}</option>`));
+  let shown = 0;
+  $('#pr-list').innerHTML = PARAMS.groups.filter(x => !grp || x.id === grp).map(x => {
+    const rows = x.params.filter(p => (!basis || (basis === 'user' ? p.editable : !p.editable))
+      && (!q || (p.label + ' ' + p.key + ' ' + p.note).toLowerCase().includes(q)));
+    if (!rows.length) return '';
+    shown += rows.length;
+    let html = '', sec = null;
+    rows.forEach(p => { if (p.section !== sec) { sec = p.section; if (sec) html += `<tr class="sec"><td colspan="4">${esc(sec)}</td></tr>`; } html += paramRow(p); });
+    const nu = rows.filter(p => p.editable).length;
+    return `<details class="pr-group" ${grp || q || basis ? 'open' : ''}><summary>${esc(x.label)} <span class="chip topic">${rows.length} parametrów</span>
+      <span class="chip">${nu} do ustalenia</span></summary>
+      <table class="pr-table"><tbody>${html}</tbody></table></details>`;
+  }).join('') || '<p class="muted">Brak parametrów spełniających kryteria.</p>';
+  $('#pr-count').textContent = `Parametrów: ${shown} z ${PARAMS.counts.total} · do ustalenia ${PARAMS.counts.user} · z literatury ${PARAMS.counts.literature}`;
+  document.querySelectorAll('#pr-list input[data-k]').forEach(inp => inp.oninput = inp.onchange = () => {
+    const k = inp.dataset.k, p = PARAMS.groups.flatMap(x => x.params).find(y => y.key === k);
+    const v = p.type === 'bool' ? inp.checked : (inp.value === '' ? null : +inp.value);
+    if (v === null || v === p.value) delete PENDING[k]; else PENDING[k] = v;
+    const tr = inp.closest('tr');
+    const why = p.type === 'bool' || v === null ? '' : (p.min != null && v < p.min) ? `wartość poniżej minimum (${p.min})`
+      : (p.max != null && v > p.max) ? `wartość powyżej maksimum (${p.max})`
+      : (p.type === 'int' && !Number.isInteger(v)) ? 'oczekiwano liczby całkowitej' : '';
+    markBad(tr, why);
+    tr.classList.toggle('chg', k in PENDING || p.changed);
+    updateSave();
+  });
+  updateSave();
+}
+function markBad(tr, why) {
+  tr.classList.toggle('bad', !!why);
+  tr.querySelector('.err').textContent = why || '';
+}
+function updateSave() {
+  const n = Object.keys(PENDING).length;
+  $('#pr-save').disabled = !n; $('#pr-save').textContent = n ? `Zapisz zmiany (${n})` : 'Zapisz zmiany';
+}
+function prMsg(text, cls) { $('#pr-msg').className = 'pr-msg ' + (cls || ''); $('#pr-msg').textContent = text; }
+$('#pr-save').onclick = async () => {
+  try {
+    PARAMS = await apiJson('/api/parameters', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({values: PENDING})});
+    PENDING = {}; renderParams(); prMsg('Zapisano. Nowe wartości obowiązują od następnej analizy.', 'ok');
+  } catch (e) {
+    prMsg('Nie zapisano: ' + e.message, 'err');
+    Object.entries((e.detail && e.detail.errors) || {}).forEach(([k, why]) => {
+      const tr = document.querySelector(`#pr-list tr[data-k="${CSS.escape(k)}"]`);
+      if (tr) markBad(tr, why);
+    });
+  }
+};
+$('#pr-reset').onclick = async () => {
+  if (!confirm('Przywrócić wartości startowe wszystkich parametrów ustalanych przez użytkownika?')) return;
+  try { PARAMS = await apiJson('/api/parameters/reset', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'}); PENDING = {}; renderParams(); prMsg('Przywrócono wartości startowe.', 'ok'); }
+  catch (e) { prMsg('Błąd: ' + e.message, 'err'); }
+};
+['pr-group', 'pr-basis'].forEach(id => $('#' + id).onchange = renderParams);
+$('#pr-q').oninput = renderParams;
+async function openReport(id) {
+  const r = await apiJson('/api/reports/' + id);
+  current = r;
+  document.querySelectorAll('#reports li[data-id]').forEach(li => li.classList.toggle('sel', li.dataset.id === id));
+  $('#tab-report').innerHTML = `<div class="toolbar"><a class="btn-link" href="#" onclick="downloadPdf('${id}'); return false;">Pobierz PDF</a></div>
+    <div class="report-wrap"><article class="report-doc">${r.html}</article></div>`;
+  renderTrace(await apiJson(`/api/reports/${id}/trace`), id);
+}
+$('#go').onclick = async () => {
+  const body = {query: $('#q').value.trim(), ticker: $('#ticker').value.trim(), horizon: $('#horizon').value};
+  if (body.query.length < 2) { $('#q').focus(); return; }
+  setBusy($('#go'), true, 'Analizowanie...');
+  $('#progress').className = ''; $('#progress').textContent = 'Zlecono analizę…';
+  try {
+    const job = await apiJson('/api/analyze', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    for (;;) {
+      await new Promise(r => setTimeout(r, 1200));
+      const j = await apiJson('/api/jobs/' + job.id);
+      $('#progress').textContent = j.progress.map(p => `• ${p.msg}`).join('\n');
+      if (j.status === 'done') { await openReport(j.report_id); await refreshReports(); break; }
+      if (j.status === 'error') { $('#progress').className = 'err'; $('#progress').textContent += '\nBłąd: ' + j.error; break; }
+    }
+  } catch (e) { $('#progress').className = 'err'; $('#progress').textContent = 'Błąd: ' + e.message; }
+  setBusy($('#go'), false, 'Analizuj'); refreshStatus();
+};
+async function drawChart() {
+  const t = $('#cticker').value.trim(); if (!t) return;
+  setBusy($('#cgo'), true);
+  $('#cmeta').textContent = 'Ładowanie…';
+  try {
+    const d = await apiJson('/api/prices/' + encodeURIComponent(t));
+    const s = d.series, x = d.dates;
+    $('#chart-empty').classList.add('hidden');
+    $('#cmeta').textContent = `Źródło: ${d.source}` + (d.warnings.length ? ' · ' + d.warnings.join('; ') : '');
+    const fg = '#1f2933', grid = '#e5e7eb';
+    Plotly.newPlot('plot', [
+      {x, open:s.open, high:s.high, low:s.low, close:s.close, type:'candlestick', name:t, yaxis:'y',
+        increasing:{line:{color:'#10b981'}}, decreasing:{line:{color:'#ef4444'}}},
+      {x, y:s.sma_trend, name:`SMA${d.windows.sma_trend}`, line:{width:1.2, color:'#7c3aed'}},
+      {x, y:s.ma_short, name:`SMA${d.windows.ma_short}`, line:{width:1.2, color:'#2563eb'}},
+      {x, y:s.ma_long, name:`SMA${d.windows.ma_long}`, line:{width:1.2, color:'#d97706'}},
+      {x, y:s.volume, type:'bar', name:'Wolumen', yaxis:'y2', marker:{color:'#9ca3af', opacity:.6}},
+    ], {
+      paper_bgcolor:'#fff', plot_bgcolor:'#fff', font:{color:fg, size:11}, margin:{t:10,l:50,r:10,b:30},
+      xaxis:{rangeslider:{visible:false}, gridcolor:grid}, legend:{orientation:'h', y:1.06},
+      yaxis:{domain:[.28,1], gridcolor:grid}, yaxis2:{domain:[0,.24], gridcolor:grid},
+    }, {responsive:true, displaylogo:false});
+  } catch (e) { $('#cmeta').textContent = 'Błąd: ' + e.message; }
+  setBusy($('#cgo'), false);
+}
+$('#cgo').onclick = drawChart;
+$('#cticker').addEventListener('keydown', e => { if (e.key === 'Enter') drawChart(); });
+const watchBody = () => JSON.stringify({watchlist: $('#watch').value.split(',').map(s => s.trim()).filter(Boolean)});
+$('#mstart').onclick = () => apiJson('/api/monitor/start', {method:'POST', headers:{'Content-Type':'application/json'}, body: watchBody()}).then(refreshStatus);
+$('#mstop').onclick = () => apiJson('/api/monitor/stop', {method:'POST'}).then(refreshStatus);
+$('#mcycle').onclick = async () => {
+  setBusy($('#mcycle'), true);
+  try { await apiJson('/api/monitor/cycle', {method:'POST'}); } catch (e) {}
+  setBusy($('#mcycle'), false); refreshNotifs(); refreshReports();
+};
+
+async function loadTickers() {
+  try {
+    const t = await apiJson('/api/tickers');
+    $('#tickers').innerHTML = t.items.map(x => `<option value="${esc(x.symbol)}">${esc(x.name)}</option>`).join('');
+  } catch (e) {}
+}
+loadTickers();
+refreshStatus(); refreshReports(); refreshNotifs();
+setInterval(() => { refreshStatus(); refreshNotifs(); }, 10000);
+</script>
+</body>
+</html>

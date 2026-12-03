@@ -1,0 +1,54 @@
+
+llm:
+  provider: gemini
+  base_url: https://generativelanguage.googleapis.com/v1beta
+  model: gemini-3.5-flash-lite
+  fast_model: gemini-3.5-flash-lite
+  api_key: ""
+  rpm: 10
+  fast_rpm: 15
+  thinking_budget: 0
+  max_output_tokens: 4096
+  temperature: 0.2
+  timeout_s: 120
+  fallback_to_rules: true
+  grounding: strict
+
+data:
+  news_feeds:
+    - https://news.google.com/rss/search?q={query}&hl=pl&gl=PL&ceid=PL:pl
+    - https://www.bankier.pl/rss/wiadomosci.xml
+  record_dir: ""
+  replay_dir: ""
+  max_news: 40
+  cache_dir: ./data/cache
+  cache_ttl_min: 30
+
+gpw:
+  exclude: [SAN.WA, UCG.WA, CEZ.WA, MOL.WA, KRK.WA]
+
+sector:
+  llm_per_company: false
+  parallel: 3
+
+monitor:
+  enabled: false
+  watchlist: [PKN.WA, PKO.WA, CDR.WA, KGH.WA]
+  interval_s: 3600
+  auto_analyze: true
+
+notifications:
+  channels: [console]
+  webhook_url: ""
+
+storage:
+  db_path: ./data/market_agents.db
+  reports_dir: ./reports
+
+api:
+  host: 127.0.0.1
+  port: 8000
+  key: ""
+
+logging:
+  level: INFO

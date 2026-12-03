@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - MA_API__KEY=${MA_API__KEY:-}
+      - MA_LLM__PROVIDER=gemini
+      - MA_MONITOR__ENABLED=true

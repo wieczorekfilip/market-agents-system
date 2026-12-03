@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "market-agents"
+version = "1.1.0"
+description = "Wieloagentowy system analizy spółek notowanych na GPW"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Filip Wieczorek" }]
+dependencies = [
+    "requests>=2.31",
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "matplotlib>=3.7",
+    "PyYAML>=6.0",
+    "feedparser>=6.0",
+    "fastapi>=0.110",
+    "uvicorn>=0.27",
+    "pydantic>=2.0",
+    "markdown>=3.5",
+    "yfinance>=0.2.40",
+    "plotly>=5.18",
+]
+
+[project.optional-dependencies]
+pdf = ["xhtml2pdf>=0.2.15"]
+dev = ["pytest>=8.0", "httpx2", "pyflakes"]
+
+[project.scripts]
+market-agents = "market_agents.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["market_agents*"]
+
+[tool.setuptools.package-data]
+market_agents = ["web/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [""]
